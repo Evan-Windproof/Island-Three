@@ -40,7 +40,7 @@ test("flat transport corridor, daylight and dusk", () => {
 import { floorAt, W, district } from "../src/model.ts";
 test("terrain collision matches sampled mesh and crossing", () => {
   assert.ok(Math.abs(floorAt(W / 2, 250) - terrain(W / 2, 250)) < 1e-6);
-  assert.ok(floorAt(0, 8) > 0.85);
+  assert.ok(floorAt(580, 8) > 0.85);
   assert.ok(floorAt(0, 250) < 0.5);
 });
 test("every valley has six district types", () => {

@@ -1,3 +1,5 @@
+import { Walker } from "./walk";
+
 import { Overlay } from "./overlays";
 import "./style.css";
 import * as T from "three";
@@ -39,13 +41,15 @@ import {
   period,
   light,
   clamp,
+  river,
+  width,
   stationFloor,
   valleyY,
   surface,
 } from "./model";
 import { V, city, lit } from "./mesh";
 import { station, sky, layers, mirrors, ships } from "./orbit";
-import { cityscape, updateCity } from "./city";
+import { blocked, environment, cityscape, updateCity } from "./city";
 import {
   zh,
   translate,
@@ -77,6 +81,9 @@ const control = new OrbitControls(camera, canvas);
 control.minDistance = 60;
 control.maxDistance = 150000;
 control.enableDamping = true;
+let bob = false,
+  sprintFov = false,
+  shadowSize = 0;
 let valley = 0,
   mode = 0,
   id = 0,
@@ -95,7 +102,7 @@ let hour = 12,
 let s = 0,
   y = 620,
   h = 1.8,
-  vz = 0,
+  walker = new Walker(),
   yaw = 0,
   pitch = 0.12,
   speed = 300,
@@ -170,10 +177,11 @@ function navigate(next: number, destination = -1, which = -1, animate = true) {
     let place = places[Math.max(0, poi)];
     s = place[1];
     y = valleyY(poi, place[2], valley);
-    yaw = poi === 3 ? 0.43 : poi === 4 ? -0.27 : 0.1;
-    pitch = 0.17;
-    h = ground() + 1.8;
-    vz = 0;
+    if (poi === 3) s = river(y) - width(y) - 3;
+    yaw = poi === 3 ? 1.18 : poi === 4 ? -0.27 : 0.1;
+    pitch = poi === 3 ? 0.035 : 0.105;
+    h = ground() + config.eye;
+    walker = new Walker();
     flight = point(s, y, poi < 0 ? 1150 : 190);
     if (mode === 3) {
       pitch = -0.34;
@@ -199,27 +207,18 @@ function pilot(dt: number) {
   let forward = down("KeyW") - down("KeyS"),
     right = down("KeyD") - down("KeyA"),
     rise = down("KeyE") - down("KeyQ");
-  let v =
-    (walk ? 4 : speed) * (down("ShiftLeft") || down("ShiftRight") ? 4 : 1);
-  let step =
-    (dt * v) / Math.max(1, Math.hypot(forward, right, walk ? 0 : rise));
-  velocity = (step * Math.hypot(forward, right, walk ? 0 : rise)) / dt;
+  const sprint = !!(down("ShiftLeft") || down("ShiftRight"));
+  const step =
+    (dt * speed * (sprint ? 4 : 1)) /
+    Math.max(1, Math.hypot(forward, right, rise));
   if (walk) {
-    s = clamp(
-      s + step * (right * Math.cos(yaw) + forward * Math.sin(yaw)),
-      -W / 2 + 4,
-      W / 2 - 4,
+    const move = walker.move(dt, s, y, h, yaw, right, forward, sprint, (a, b) =>
+      blocked(id, valley, a, b),
     );
-    y = clamp(
-      y + step * (forward * Math.cos(yaw) - right * Math.sin(yaw)),
-      -15990,
-      15990,
-    );
-    let floor = ground() + 1.8;
-    if (down("Space") && h <= floor + 0.001) vz = 5.8;
-    vz -= gravity(R - h) * dt;
-    h = Math.max(floor, h + vz * dt);
-    if (h === floor) vz = 0;
+    s = move.s;
+    y = move.y;
+    h = move.h;
+    velocity = move.speed;
   }
   const a = walk ? (s + valley * 2 * W) / R : 0,
     up = new V(-Math.cos(a), 0, -Math.sin(a)),
@@ -235,7 +234,22 @@ function pilot(dt: number) {
       .addScaledVector(dir, step * forward)
       .addScaledVector(strafe, step * right)
       .addScaledVector(up, step * rise);
-  look(walk ? point(s + valley * 2 * W, y, h) : flight, dir, up);
+  look(
+    walk
+      ? point(
+          s + valley * 2 * W,
+          y,
+          h +
+            (bob
+              ? Math.sin(walker.phase) *
+                walker.stride *
+                (0.018 + 0.014 * walker.boost)
+              : 0),
+        )
+      : flight,
+    dir,
+    up,
+  );
 }
 const itinerary = [-1, 0, 1, 2, 3, 4, 7, 8, 9];
 function guide(dt: number) {
@@ -287,6 +301,7 @@ addEventListener("keydown", (e) => {
     e.target instanceof HTMLSelectElement
   )
     return;
+  if (e.code === "Space" && mode === 2 && !e.repeat) walker.jump = true;
   keys.add(e.code);
   if (e.code === "Space") e.preventDefault();
   if (/^[1-5]$/.test(e.key)) navigate(+e.key - 1);
@@ -324,22 +339,26 @@ function caption() {
             : t("Settlement overview|聚居地全景");
   el("section").innerHTML =
     `<small>${t("Earth–Moon L5|地月 L5")} &nbsp; / &nbsp; ${mode === 4 ? t("Guided tour|导览") : t("Island Three|第三岛")}</small><h1>${title}</h1><div class="row">${
-      mode === 2 || mode === 3
+      mode === 2
         ? t(
-            "WASD Move　·　Click to look　·　Shift Boost|WASD 移动　·　点击观察　·　Shift 加速",
+            "WASD Walk · Left Shift Sprint · Space Jump · Click to look|WASD 步行 · 左 Shift 冲刺 · 空格跳跃 · 点击观察",
           )
-        : mode === 4
-          ? ""
-          : [
-              [Mouse, "Drag to orbit|拖动环绕"],
-              [Move, "Right-drag to pan|右键平移"],
-              [ZoomIn, "Scroll to zoom|滚轮缩放"],
-            ]
-              .map(
-                ([i, l]) =>
-                  "<span>" + icon(i as IconNode) + t(l as string) + "</span>",
-              )
-              .join("")
+        : mode === 3
+          ? t(
+              "WASD Move　·　Click to look　·　Shift Boost|WASD 移动　·　点击观察　·　Shift 加速",
+            )
+          : mode === 4
+            ? ""
+            : [
+                [Mouse, "Drag to orbit|拖动环绕"],
+                [Move, "Right-drag to pan|右键平移"],
+                [ZoomIn, "Scroll to zoom|滚轮缩放"],
+              ]
+                .map(
+                  ([i, l]) =>
+                    "<span>" + icon(i as IconNode) + t(l as string) + "</span>",
+                )
+                .join("")
     }</div>`;
 }
 function options(items: string[], active: number) {
@@ -371,7 +390,13 @@ function drawer() {
       toggle("Cylinder rotation|圆筒旋转", "rotate", rotating) +
       `<p>${t("Local seconds per simulated second|每模拟秒对应的本地秒数")}</p><select id="cycle">${[1, 60, 600, 3600].map((n) => `<option ${cycle === n ? "selected" : ""}>${n}</option>`).join("")}</select><button data-act="reset">${icon(RotateCcw)}${t("Restore defaults|重置")}</button>`;
   if (panel === 3)
-    content = `<select id="preset">${options(["Low|低", "Medium|中", "High|高", "Ultra|极高"], preset)}</select><label>${t("Resolution|分辨率")}<input id="resolution" type="range" min=".4" max="1.5" step=".05" value="${resolution}"></label>`;
+    content =
+      `<select id="preset">${options(["Low|低", "Medium|中", "High|高", "Ultra|极高"], preset)}</select><label>${t("Resolution|分辨率")}<input id="resolution" type="range" min=".4" max="1.5" step=".05" value="${resolution}"></label>` +
+      toggle("Head bob|步伐起伏", "bob", bob) +
+      toggle("Sprint field of view|冲刺视野变化", "fov", sprintFov) +
+      (preset >= 2
+        ? `<label>${t("Shadows|阴影")}<select id="shadow">${[0, 512, 1024, 2048].map((n) => `<option value="${n}" ${n === shadowSize ? "selected" : ""}>${n || t("Off|关闭")}</option>`).join("")}</select></label>`
+        : "");
   if (panel === 4)
     content = `<p>${t(science)}</p><div class="mono">ω = √(9.80665 / 4000)<br>T = ${period.toFixed(2)} s · ${(60 / period).toFixed(3)} RPM<br>a = ω²r</div><p>${t(notes)}</p><a href="https://nss.org/o-neill-cylinder-space-settlement/" target="_blank">National Space Society ↗</a>`;
   if (panel === 5) content = "<p>" + t(help) + "</p>";
@@ -441,7 +466,10 @@ document.oninput = (e) => {
   const input = e.target as HTMLInputElement,
     v = +input.value,
     k = input.dataset.toggle;
-  if (k === "rotate") rotating = input.checked;
+  if (input.id === "shadow") shadowSize = v;
+  else if (k === "bob") bob = input.checked;
+  else if (k === "fov") sprintFov = input.checked;
+  else if (k === "rotate") rotating = input.checked;
   else if (k === "axis") axes.visible = input.checked;
   else if (k) visible(k, input.checked);
   if (input.id === "valley") {
@@ -465,6 +493,7 @@ document.oninput = (e) => {
   }
   if (input.id === "preset") {
     preset = v;
+    shadowSize = [0, 0, 1024, 2048][v];
     resolution = [0.58, 0.85, 1, 1.3][v];
     size();
     drawer();
@@ -553,7 +582,20 @@ const interiorSun = new T.DirectionalLight(0xffecd1, 2);
 const exterior = scene.children.filter(
   (o) => o instanceof T.Light && o !== fill,
 );
-scene.add(interiorSun);
+const lamp = new T.PointLight(0xffd09b, 0, 24);
+scene.add(interiorSun, interiorSun.target, lamp);
+renderer.shadowMap.type = T.PCFShadowMap;
+Object.assign(interiorSun.shadow.camera, {
+  left: -110,
+  right: 110,
+  bottom: -110,
+  top: 110,
+  near: 1,
+  far: 700,
+});
+interiorSun.shadow.camera.updateProjectionMatrix();
+interiorSun.shadow.normalBias = 0.18;
+
 let last = performance.now(),
   sample = last,
   count = 0,
@@ -579,7 +621,12 @@ function frame(now: number) {
   );
   if (mode < 2) control.update();
   else if (mode === 4) guide(dt);
-  else pilot(dt);
+  else pilot(mode === 2 ? clamp(elapsed, 0.001, 1) : dt);
+  const desiredFov = 46 + (mode === 2 && sprintFov ? walker.boost * 3 : 0);
+  if (Math.abs(camera.fov - desiredFov) > 0.001) {
+    camera.fov = desiredFov;
+    camera.updateProjectionMatrix();
+  }
   const target = camera.position.clone(),
     q = camera.quaternion.clone();
   if (transition > 0) {
@@ -604,23 +651,48 @@ function frame(now: number) {
           : !inside || i === id;
     });
   });
-  fill.intensity = inside ? 0.24 + daylight * 1.6 : 0;
+  fill.intensity = inside ? 0.18 + daylight * 1.42 : 0;
   interiorSun.intensity = inside ? daylight * 2 : 0;
+
+  environment(seconds, daylight, preset);
+  lamp.intensity = 0;
+  if (inside && mode === 2 && preset > 1 && daylight < 1 && Math.abs(s) < 32) {
+    const blockY = Math.floor(y / 200) * 200 + 34;
+    const nearest = blockY + 37 * clamp(Math.round((y - blockY) / 37), 0, 4);
+    lamp.position.copy(
+      current().localToWorld(
+        point((s < 0 ? -10.8 : 10.8) + valley * 2 * W, nearest, 7.3),
+      ),
+    );
+    lamp.intensity =
+      (1 - daylight) * 80 * clamp(1 - Math.abs(nearest - y) / 18, 0, 1);
+  }
+  const shadows = inside && shadowSize > 0 && daylight > 0.08;
+  renderer.shadowMap.enabled = interiorSun.castShadow = shadows;
+  if (shadows && interiorSun.shadow.mapSize.x !== shadowSize) {
+    interiorSun.shadow.map?.dispose();
+    interiorSun.shadow.map = null;
+    interiorSun.shadow.mapSize.setScalar(shadowSize);
+  }
+  interiorSun.target.position.copy(camera.position);
   interiorSun.position
-    .set(-1, 0.55, -0.35)
-    .applyQuaternion(current().quaternion);
+    .set(-1, 0.65, -0.4)
+    .applyAxisAngle(axis, (-valley * 2 * W) / R)
+    .applyQuaternion(current().quaternion)
+    .multiplyScalar(260)
+    .add(camera.position);
   exterior.forEach((o) => (o.visible = !inside));
   city.emissive.setHex(0xffaf59);
-  city.emissiveIntensity = inside ? (1 - daylight) * 0.84 : 0;
+  city.emissiveIntensity = inside ? (1 - daylight) * 0.52 : 0;
   lit.color.setHex(inside && daylight < 0.55 ? 0xffd891 : 0xd6c5ac);
   scene.background = new T.Color(0x040810).lerp(
-    new T.Color(0x98cdeb),
+    new T.Color(0x85b6d2),
     inside ? daylight : 0,
   );
   scene.fog = inside
     ? new T.FogExp2(
-        new T.Color(0x10172a).lerp(new T.Color(0xbed9ed), daylight),
-        0.000092,
+        new T.Color(0x10172a).lerp(new T.Color(0xacc4d4), daylight),
+        0.00006,
       )
     : null;
   let near = inside ? (r < 3940 ? 3 : 0.3) : detail ? 2 : 40;

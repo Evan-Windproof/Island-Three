@@ -7,7 +7,10 @@ export const config = {
   g: 9.80665,
   population: 1000000,
   chunk: 2000,
-  trees: 180,
+  trees: 150,
+  walk: 1.5,
+  sprint: 6.5,
+  eye: 1.7,
 };
 export const R = config.radius,
   L = config.length,
@@ -34,12 +37,16 @@ export const clamp = (x: number, a: number, b: number) =>
   Math.max(a, Math.min(b, x));
 export const light = (hour: number) =>
   clamp(0.5 + 2 * Math.sin(((hour - 6) * Math.PI) / 12), 0, 1);
-export const river = (y: number) => 1000 + 120 * Math.sin(y / 700);
+export const river = (y: number) =>
+  1000 +
+  120 * Math.sin(y / 700) +
+  32 * Math.sin(y / 213) +
+  14 * Math.cos(y / 91);
 export const width = (y: number) =>
   75 + 250 * Math.exp(-((y + 3000) ** 2) / 500000);
 export function terrain(s: number, y: number) {
   return (
-    90 *
+    (90 + 9 * Math.sin(y / 151)) *
     clamp((Math.abs(s) - 1500) / 500, 0, 1) ** 2 *
     (1 + Math.sin(y / 480) * Math.cos(s / 180))
   );
@@ -65,7 +72,9 @@ export function floorAt(s: number, y: number) {
   return Math.max(
     hill,
     Math.abs(s - river(y)) < width(y) ? 1 : 0.32,
-    (y + 16000) % 400 < 21 && Math.abs(s) < 1475 ? 0.95 : 0,
+    (y + 16000) % 400 < 21 && Math.abs(s) < 1475
+      ? Math.min(0.95, 0.28 + Math.max(0, Math.abs(s) - 320) * 0.003)
+      : 0,
   );
 }
 export function stationFloor(s: number, y: number) {

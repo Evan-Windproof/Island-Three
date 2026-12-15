@@ -44,7 +44,7 @@ export const maps = [
 export const places: [string, number, number, string][] = [
   [
     "Meridian City|子午城",
-    0,
+    16,
     620,
     "Offices, shops and rooftop terraces surround the central boulevard.|中央大道两旁分布着办公楼、商店和屋顶露台。",
   ],
@@ -113,4 +113,4 @@ export const science = `Island Three uses two counter-rotating habitats, each 32
 export const notes =
   "One million residents, district plans and machinery are design assumptions. Mirror angle drives an approximate lighting model. Sky distances and apparent sizes are illustrative. Walking ignores Coriolis drift.|百万人口、分区与设备为设想。镜面角度控制近似照明。天体距离和视大小为示意。步行忽略科里奥利偏移。";
 export const help =
-  "Drag to orbit, right-drag to pan and scroll to zoom. In Walk or Fly click the scene for mouse look. Esc releases the pointer. Use WASD to move, Shift to accelerate and Space to jump. Fly with E / Q to rise or descend and scroll to change speed. Choose destinations from the map. Keys 1–5 switch cameras. H hides the interface.|拖动环绕，右键平移，滚轮缩放。步行或飞行时点击场景锁定鼠标，Esc 释放。WASD 移动，Shift 加速，空格跳跃。飞行时 E / Q 升降，滚轮调速。地图选择目的地。数字 1–5 切换相机。H 隐藏界面。";
+  "Drag to orbit, right-drag to pan and scroll to zoom. In Walk or Fly click the scene for mouse look. Esc releases the pointer. Use WASD to move, Left Shift to sprint (6.5 m/s from 1.5 m/s) and Space to jump once per press. Fly with E / Q to rise or descend and scroll to change speed. Choose destinations from the map. Keys 1–5 switch cameras. H hides the interface.|拖动环绕，右键平移，滚轮缩放。步行或飞行时点击场景锁定鼠标，Esc 释放。WASD 移动，左 Shift 冲刺（从 1.5 到 6.5 米/秒），每按一次空格跳跃一次。飞行时 E / Q 升降，滚轮调速。地图选择目的地。数字 1–5 切换相机。H 隐藏界面。";

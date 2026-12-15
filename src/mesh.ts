@@ -39,7 +39,13 @@ export function texture(kind: string) {
       ctx.fillRect(x, y, d - (kind === "city" ? 0 : 1), d - 1);
       if (kind === "city") {
         ctx.fillStyle = rand() < 0.28 ? "#ffde96" : "#344e62";
-        ctx.fillRect(x + 6, y + 8, d - 12, d * 0.55);
+        ctx.fillRect(x + 3, y + 5, 58, 44);
+        ctx.fillStyle = "#192d39";
+        ctx.fillRect(x + 3, y + 5, 58, 5);
+        ctx.fillStyle = "#93a6ad";
+        ctx.fillRect(x + 31, y + 9, 2, 40);
+        ctx.fillStyle = "#ffffff1c";
+        ctx.fillRect(x + 5, y + 10, 54, 15);
       }
       if (kind === "hull") {
         ctx.fillStyle = "#525962";
@@ -50,6 +56,16 @@ export function texture(kind: string) {
         for (let l = 0; l < d; l += 6) ctx.fillRect(x + l, y, 1, d);
       }
     }
+  if (kind === "grass") {
+    ctx.fillStyle = "#769554";
+    ctx.fillRect(0, 0, 512, 512);
+    for (let i = 0; i < 700; i++) {
+      ctx.fillStyle = rand() < 0.5 ? "#42542123" : "#cbc67922";
+      ctx.beginPath();
+      ctx.arc(rand() * 512, rand() * 512, rand() * 44, 0, 7);
+      ctx.fill();
+    }
+  }
   if (kind === "grass")
     for (let i = 0; i < 60000; i++) {
       ctx.fillStyle = rand() < 0.5 ? "#b3c27d50" : "#354a3060";
@@ -69,7 +85,9 @@ export function texture(kind: string) {
     for (let i = 0; i < 8; i++)
       for (let j = 0; j < 8; j++)
         if (rand() < 0.46) {
-          ctx.fillStyle = rand() < 0.5 ? "#ffddad" : "#b0d3ff";
+          ctx.fillStyle = ["#ffddad", "#855c38", "#a78154", "#b0d3ff"][
+            Math.floor(rand() * 4)
+          ];
           ctx.fillRect(i * 64 + 6, j * 64 + 8, 52, 35);
         }
   }
@@ -91,11 +109,16 @@ export const plain = mat(0xffffff),
   lit = new T.MeshBasicMaterial({ color: 0xffce82 });
 foil.roughness = 0.24;
 foil.metalness = 0.28;
-hull.roughness = 0.52;
+hull.roughness = 0.44;
+hull.metalness = 0.25;
+solar.roughness = 0.32;
+solar.metalness = 0.3;
+city.roughness = 0.53;
+city.metalness = 0.12;
 city.emissiveMap = texture("night");
 export const cube = new T.BoxGeometry(),
   tube = new T.CylinderGeometry(1, 1, 1, 24),
-  pine = new T.ConeGeometry(1, 1, 6);
+  pine = new T.IcosahedronGeometry(1, 0).scale(1, 0.56, 1);
 export function mesh(
   parent: T.Object3D,
   geo: T.BufferGeometry,
@@ -184,6 +207,8 @@ export class Batch {
           inst.setMatrixAt(i, matrix);
           inst.setColorAt(i, new T.Color(color));
         });
+        inst.castShadow = m !== lit && !m.transparent;
+        inst.receiveShadow = true;
         parent.add(inst);
       }),
     );

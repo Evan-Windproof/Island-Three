@@ -32,7 +32,9 @@ const glass = mat(0x3875aa),
   white = mat(metal),
   gold = mat(orange);
 glass.transparent = true;
-glass.opacity = 0.52;
+glass.opacity = 0.42;
+glass.roughness = 0.18;
+glass.metalness = 0.16;
 glass.depthWrite = false;
 function ring(g: T.Object3D, y: number, r: number, d: number, m: T.Material) {
   mesh(g, new T.TorusGeometry(r, d, 6, 96), m, 0, y).rotation.x = Math.PI / 2;
@@ -77,7 +79,61 @@ export function station(world: T.Scene, id: number) {
     }
     panel.add(-130, 14100, 0, 190, 28200, 95, steel);
     panel.add(0, 28200, 0, 140, 105, 3550, orange);
+    for (const side of [-1, 1]) {
+      for (let j = 0; j < 10; j++) {
+        panel.add(
+          -104,
+          j * 2820 + 1410,
+          side * 845,
+          72,
+          3290,
+          65,
+          steel,
+          0,
+          undefined,
+          undefined,
+          0,
+        );
+        panel.add(62, j * 2820 + 1410, side * 865, 24, 2800, 29, steel);
+      }
+      panel.add(
+        0,
+        28274,
+        side * 1720,
+        95,
+        85,
+        85,
+        side === 1 ? 0x84ffcf : 0xff6730,
+        0,
+        lit,
+      );
+    }
     panel.finish(hinge);
+    for (let j = -3; j <= 3; j++) {
+      const joint = mesh(root, tube, j % 2 ? gold : rim, 4480, -14400, j * 500);
+      joint.rotation.x = Math.PI / 2;
+      joint.scale.set(210, 444, 210);
+    }
+    for (let j = -7; j <= 7; j++) {
+      const t = j * 2000 + 500;
+      beams.place(s, t, -262, 168, 620, 315, steel);
+      beams.place(s, t, -283, 27, 421, 204, metal);
+      beams.place(s, t, -300, 18, 366, 108, navy);
+      for (let side of [-1, 1]) {
+        beams.place(s + side * 540, t, -140, 52, 1190, 42, steel);
+        beams.place(
+          s + side * 884,
+          t,
+          -134,
+          41,
+          1150,
+          430,
+          j % 3 ? metal : 0xb5bec2,
+          solar,
+        );
+      }
+      if (j % 4 === 0) beams.place(s, t, -337, 44, 80, 107, 0xffce93, lit);
+    }
     box(root, rim, 4240, -14400, 0, 530, 440, 3600);
   }
   for (let i = -16; i <= 16; i++) {
@@ -179,6 +235,33 @@ export function station(world: T.Scene, id: number) {
           b.add(0, sign * 19000, z, 4400, 70, 740, steel, 0, hull);
       }
     }
+    for (let j = 0; j < 12; j++) {
+      const a = (j * Math.PI) / 6;
+      b.add(
+        590 * Math.cos(a),
+        sign * 19710,
+        590 * Math.sin(a),
+        90,
+        80,
+        143,
+        j % 2 ? orange : metal,
+        a,
+      );
+      b.add(
+        893 * Math.cos(a),
+        sign * 19402,
+        893 * Math.sin(a),
+        48,
+        60,
+        80,
+        j % 2 ? 0x54ffdf : 0xff5843,
+        a,
+        lit,
+      );
+    }
+    if (!id)
+      for (let j = 0; j < 62; j++)
+        b.add(0, sign * 19047, 5850 + j * 174, 4270, 29, 38, navy);
     b.finish(dock);
   }
   ring(ag, -15400, 6800, 124, rim);
